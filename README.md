@@ -1,4 +1,8 @@
-# tree-sitter-sql
+<p align="center"><img src="docs/assets/banner.png" alt="tree-sitter-sql: A tree-sitter grammar that parses SQL, with a focus on PostgreSQL" width="880"></p>
+<p align="center"><strong>A tree-sitter grammar that parses SQL, with a focus on PostgreSQL</strong></p>
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/tree-sitter-conao3-sql" alt="License"></a> <a href="https://github.com/conao3/tree-sitter-conao3-sql/stargazers"><img src="https://img.shields.io/github/stars/conao3/tree-sitter-conao3-sql?style=flat" alt="GitHub stars"></a></p>
+<p align="center"><a href="#installation">Install</a> | <a href="#usage">Usage</a> | <a href="#license">License</a></p>
+<h1>tree-sitter-sql</h1>
 
 A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for SQL, with a focus on PostgreSQL syntax.
 
