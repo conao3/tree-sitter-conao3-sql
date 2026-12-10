@@ -6,7 +6,7 @@ keywords = ["incremental", "parsing", "sql"]
 categories = ["parsing", "text-editors"]
 repository = "https://github.com/tree-sitter/tree-sitter-sql"
 edition = "2018"
-license = "MIT"
+license = "Apache-2.0"
 
 build = "bindings/rust/build.rs"
 include = [
