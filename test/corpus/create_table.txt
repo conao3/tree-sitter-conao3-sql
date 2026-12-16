@@ -1,0 +1,247 @@
+========================================
+Existing CREATE TABLE syntax and wrappers
+========================================
+CREATE TEMPORARY TABLE IF NOT EXISTS events (
+  id BIGSERIAL PRIMARY KEY,
+  active BOOLEAN DEFAULT FALSE,
+  start_at timestamp(3) with time zone DEFAULT now(),
+  labels VARCHAR(40)[],
+  amount DECIMAL(12, 3),
+  CONSTRAINT unique_active UNIQUE (id, active) DEFERRABLE INITIALLY DEFERRED,
+  CONSTRAINT positive CHECK (amount) NO INHERIT
+);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (identifier))))
+        (column_def
+          (identifier)
+          (column_type
+            (number))
+          (column_constraint
+            (expression
+              (function_call
+                (identifier)))))
+        (column_def
+          (identifier)
+          (column_type
+            (number)))
+        (column_def
+          (identifier)
+          (column_type
+            (number)
+            (number)))
+        (table_constraint
+          (identifier)
+          (identifier)
+          (identifier))
+        (table_constraint
+          (identifier)
+          (expression
+            (identifier)))))))
+
+========================================
+UNIQUE and NUMERIC type modifiers
+========================================
+CREATE TABLE t (
+  a NUMERIC UNIQUE,
+  b NUMERIC(9) UNIQUE NULLS NOT DISTINCT,
+  c DECIMAL(9, -2) UNIQUE (a),
+  d DECIMAL(9, +2),
+  UNIQUE (a),
+  UNIQUE NULLS DISTINCT (b, c)
+);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint))
+        (column_def
+          (identifier)
+          (column_type
+            (number))
+          (column_constraint))
+        (column_def
+          (identifier)
+          (column_type
+            (number)
+            (number))
+          (column_constraint
+            (identifier)))
+        (column_def
+          (identifier)
+          (column_type
+            (number)
+            (number)))
+        (table_constraint
+          (identifier))
+        (table_constraint
+          (identifier)
+          (identifier))))))
+
+========================================
+Schema-qualified CREATE and REFERENCES
+========================================
+CREATE TABLE public.accounts (id INT PRIMARY KEY);
+CrEaTe TABLE "application.schema"."Login" (
+  account_id INT REFERENCES public.accounts (id),
+  parent_id INT REFERENCES accounts,
+  CONSTRAINT "account_fk"
+    FOREIGN KEY (account_id) REFERENCES "public"."accounts" (id)
+    ON DELETE CASCADE ON UPDATE SET NULL
+)
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (qualified_identifier
+          (identifier)
+          (identifier))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint)))))
+  (statement
+    (create_statement
+      (create_table_statement
+        (qualified_identifier
+          (identifier)
+          (identifier))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (qualified_identifier
+              (identifier)
+              (identifier))
+            (identifier)))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (identifier)))
+        (table_constraint
+          (identifier)
+          (identifier)
+          (qualified_identifier
+            (identifier)
+            (identifier))
+          (identifier)
+          (referential_action)
+          (referential_action))))))
+
+========================================
+A cast binds tighter than unary and binary operators and chains left
+========================================
+CREATE TABLE t (a INT DEFAULT -1::INT::BIGINT + 2 * 3::INT);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (binary_expression
+                (expression
+                  (unary_expression
+                    (expression
+                      (cast_expression
+                        (expression
+                          (cast_expression
+                            (expression
+                              (number))
+                            (column_type)))
+                        (column_type)))))
+                (expression
+                  (binary_expression
+                    (expression
+                      (number))
+                    (expression
+                      (cast_expression
+                        (expression
+                          (number))
+                        (column_type)))))))))))))
+
+========================================
+Final terminator is optional
+========================================
+CREATE TABLE a (x INT);
+CREATE TABLE b (y INT)
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)))))
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type))))))
+
+========================================
+Statements still require semicolon separators
+:error
+========================================
+CREATE TABLE a (x INT)
+CREATE TABLE b (y INT);
+---
+
+
+
+========================================
+Reject a dangling schema separator
+:error
+========================================
+CREATE TABLE public. (x INT);
+---
+
+
+
+========================================
+Reject a missing numeric scale after a comma
+:error
+========================================
+CREATE TABLE a (x NUMERIC(8,));
+---
+
+
+
+========================================
+Reject a stray expression after a table UNIQUE constraint
+:error
+========================================
+CREATE TABLE a (x INT, UNIQUE (x) 1);
+---

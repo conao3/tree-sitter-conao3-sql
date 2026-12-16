@@ -6,26 +6,33 @@
 
 A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for SQL, with a focus on PostgreSQL syntax.
 
-## Overview
+## Supported SQL
 
-This parser provides accurate syntax highlighting, code navigation, and structural analysis for SQL files. It supports PostgreSQL-compatible DDL statements including `CREATE TABLE` with comprehensive type and constraint coverage.
+The grammar focuses on PostgreSQL `CREATE TABLE` statements. It does not parse arbitrary SQL queries or validate a schema against a database.
 
-## Features
+- PostgreSQL built-in column types, including arrays and `NUMERIC`/`DECIMAL` with optional precision and signed scale
+- Column and table constraints, including `UNIQUE [NULLS [NOT] DISTINCT]`, primary keys, foreign keys, and basic `CHECK` expressions
+- Schema-qualified names in `CREATE TABLE` and `REFERENCES`, with quoted or unquoted identifiers
+- Arithmetic, function calls, and PostgreSQL `::` casts in expressions
+- `--` line comments and nested `/* ... */` block comments
+- Semicolons between statements; the last statement can omit its semicolon
 
-- PostgreSQL data types (integers, text, JSON, arrays, timestamps, geometric types, and more)
-- Column constraints (NOT NULL, PRIMARY KEY, UNIQUE, CHECK, DEFAULT, REFERENCES)
-- Table constraints (PRIMARY KEY, FOREIGN KEY, UNIQUE, CHECK, EXCLUDE)
-- Referential actions (CASCADE, SET NULL, SET DEFAULT, RESTRICT, NO ACTION)
-- Generated columns (STORED and IDENTITY)
-- Expression support including function calls, binary/unary operators, and type casting
+For example:
+
+```sql
+-- Accounts already exist in the app schema.
+/* Local defaults can include /* nested */ comments. */
+CREATE TABLE app.orders (
+  id BIGINT PRIMARY KEY,
+  account_id BIGINT REFERENCES app.accounts (id),
+  amount NUMERIC(10, 2) DEFAULT 0::NUMERIC,
+  receipt TEXT UNIQUE
+)
+```
+
+The parser reports comments as named `comment` extras. A name such as `app.orders` yields a `qualified_identifier` node with two `identifier` children; unqualified names remain `identifier` nodes. Strings and quoted identifiers retain their named nodes but are lexed as whole tokens, so comment delimiters inside quotes remain literal.
 
 ## Installation
-
-### Node.js
-
-```bash
-npm install tree-sitter-sql
-```
 
 ### From Source
 
@@ -35,21 +42,21 @@ cd tree-sitter-conao3-sql
 npm install
 ```
 
+`npm install` builds the Node.js addons using node-gyp. This requires Node.js 14.17+ with Node-API 8, Python, and a C/C++ toolchain. The CLI and Rust bindings can be used without installing the Node.js addon.
+
 ## Usage
 
-### Generate the Parser
+### CLI
+
+From the grammar repository, with the Tree-sitter CLI and a C compiler installed:
 
 ```bash
-tree-sitter generate
+tree-sitter parse --grammar-path . example.sql
 ```
 
-### Parse a SQL File
+### Node.js
 
-```bash
-tree-sitter parse example.sql
-```
-
-### Node.js Example
+Install the `tree-sitter` runtime in your project alongside this grammar. When running the example from the grammar checkout, use `require('.')` in place of `require('tree-sitter-sql')`.
 
 ```javascript
 const Parser = require('tree-sitter');
@@ -58,44 +65,26 @@ const SQL = require('tree-sitter-sql');
 const parser = new Parser();
 parser.setLanguage(SQL);
 
-const sourceCode = `
-CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL,
-  email TEXT UNIQUE,
-  created_at TIMESTAMP DEFAULT now()
-);
-`;
-
-const tree = parser.parse(sourceCode);
+const tree = parser.parse('CREATE TABLE app.users (id BIGINT PRIMARY KEY);');
 console.log(tree.rootNode.toString());
 ```
 
 ## Development
 
-### Prerequisites
-
-- Node.js 14+
-- tree-sitter CLI
-
-### Testing
+The generated parser is checked in. Regenerate it with Tree-sitter CLI 0.27.1 after editing `grammar.js`. Keep ABI 14 so existing compatible Tree-sitter runtimes can still load the grammar.
 
 ```bash
-tree-sitter generate
-tree-sitter test
+tree-sitter generate --abi 14
+npm test
+cargo test
 ```
 
-### Project Structure
+`npm test` runs the Tree-sitter corpus tests and expects the CLI on `PATH`. To also test the Node.js addon, run `npm install --no-save tree-sitter` and then `node test/node-smoke.js`.
 
-```
-.
-├── grammar.js          # Grammar definition
-├── bindings/
-│   ├── node/          # Node.js bindings
-│   └── rust/          # Rust bindings
-├── src/               # Generated parser source
-└── queries/           # Syntax highlighting queries
-```
+- `grammar.js`: grammar definition
+- `src/`: generated parser and handwritten block-comment scanner
+- `bindings/`: Node.js and Rust entry points
+- `test/corpus/`: offline grammar fixtures
 
 ## License
 

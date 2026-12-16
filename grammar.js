@@ -27,10 +27,30 @@ function sep(rule, separator) {
   return optional(sep1(rule, separator));
 }
 
+function numericType(keyword, number) {
+  return seq(
+    kw(keyword),
+    optional(seq(
+      "(", number,
+      optional(seq(",", optional(choice("+", "-")), number)),
+      ")",
+    )),
+  );
+}
+
+function uniqueNulls() {
+  return optional(seq(kw("NULLS"), optional(kw("NOT")), kw("DISTINCT")));
+}
+
 module.exports = grammar({
   name: 'sql',
+
+  extras: $ => [/\s/, $.comment],
+  externals: $ => [$._block_comment],
+
   rules: {
-    source_file: $ => repeat(seq($.statement, ";")),
+    source_file: $ => seq(repeat(seq($.statement, ";")), optional($.statement)),
+    comment: $ => choice(token(seq("--", /[^\r\n]*/)), $._block_comment),
     statement: $ => choice(
       $.create_statement,
     ),
@@ -55,7 +75,7 @@ module.exports = grammar({
       optional(choice(kw("TEMPORARY"), kw("TEMP"))),
       kw("TABLE"),
       optional(kw("IF NOT EXISTS")),
-      $.identifier,
+      $._relation_name,
       seq(
         "(",
         sep(
@@ -79,11 +99,8 @@ module.exports = grammar({
         seq(kw("CHECK"), "(", $.expression, ")", optional(kw("NO INHERIT"))),
         seq(
           kw("UNIQUE"),
-          optional(
-            seq(kw("NULLS"), optional(kw("NOT")), kw("DISTINCT"))
-          ),
+          uniqueNulls(),
           "(", sep1($.identifier, ","), ")",
-          $.expression,
         ),
         seq(
           kw("PRIMARY KEY"),
@@ -99,7 +116,7 @@ module.exports = grammar({
           kw("FOREIGN KEY"),
           "(", sep1($.identifier, ","), ")",
           kw("REFERENCES"),
-          $.identifier,
+          $._relation_name,
           optional(seq("(", sep1($.identifier, ","), ")")),
           optional(choice(kw("MATCH FULL"), kw("MATCH PARTIAL"), kw("MATCH SIMPLE"))),
           optional(seq(kw("ON DELETE"), $.referential_action)),
@@ -130,9 +147,10 @@ module.exports = grammar({
       seq(kw("DEFAULT"), $.expression),
       seq(kw("GENERATED ALWAYS AS"), "(", $.expression, ")", kw("STORED")),
       seq(kw("GENERATED"), choice(kw("ALWAYS"), kw("BY DEFAULT")), kw("AS IDENTITY"), optional(seq("(", $.expression, ")"))),
-      seq(kw("UNIQUE"), "(", sep1($.identifier, ","), ")"),
+      // Retain the legacy optional column list in addition to standard column UNIQUE.
+      seq(kw("UNIQUE"), uniqueNulls(), optional(seq("(", sep1($.identifier, ","), ")"))),
       kw("PRIMARY KEY"),
-      seq(kw("REFERENCES"), $.identifier, optional(seq("(", $.identifier, ")"))),
+      seq(kw("REFERENCES"), $._relation_name, optional(seq("(", $.identifier, ")"))),
     ),
     column_type: $ => seq(
       $._column_type, optional("[]"),
@@ -161,7 +179,7 @@ module.exports = grammar({
       kw("MACADDR"),
       kw("MACADDR8"),
       kw("MONEY"),
-      seq(kw("NUMERIC"), optional(seq("(", $.number, ",", $.number, ")"))), seq(kw("DECIMAL"), optional(seq("(", $.number, ",", $.number, ")"))),
+      numericType("NUMERIC", $.number), numericType("DECIMAL", $.number),
       kw("PATH"),
       kw("PG_LSN"),
       kw("POINT"),
@@ -182,18 +200,14 @@ module.exports = grammar({
       kw("UUID"),
       kw("XML"),
     ),
+    _relation_name: $ => choice($.identifier, $.qualified_identifier),
+    qualified_identifier: $ => seq($.identifier, ".", $.identifier),
     identifier: $ => choice(
       $._quoted_identifier,
       $._unquoted_identifier,
     ),
-    _quoted_identifier: $ => seq(
-      '"',
-      repeat(choice(
-        /[^"]/,
-        '""',
-      )),
-      '"',
-    ),
+    // Keep comment markers and whitespace inside quoted tokens literal.
+    _quoted_identifier: _ => token(seq('"', repeat(choice(/[^"]/, '""')), '"')),
     _unquoted_identifier: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
     number: $ => {
       const digits = repeat1(/[0-9]+_?/);
@@ -210,14 +224,7 @@ module.exports = grammar({
         ),
       );
     },
-    string: $ => seq(
-      "'",
-      repeat(choice(
-        /[^']/,
-        "''",
-      )),
-      "'",
-    ),
+    string: _ => token(seq("'", repeat(choice(/[^']/, "''")), "'")),
     boolean: $ => choice(
       kw("TRUE"),
       kw("FALSE"),
@@ -254,10 +261,10 @@ module.exports = grammar({
       seq("-", $.expression),
       seq("+", $.expression),
     )),
-    cast_expression: $ => seq(
+    cast_expression: $ => prec.left(4, seq(
       $.expression,
       kw("::"),
       $.column_type,
-    ),
+    )),
   }
 });

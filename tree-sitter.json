@@ -1,0 +1,15 @@
+{
+  "grammars": [
+    {
+      "name": "sql",
+      "scope": "source.sql",
+      "path": ".",
+      "file-types": ["sql"]
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "Apache-2.0",
+    "description": "SQL grammar focused on PostgreSQL table definitions"
+  }
+}

@@ -1,0 +1,99 @@
+========================================
+Standalone comments and nesting
+========================================
+-- top-level comment
+/* outside /* inside /* deeper */ inside again */ outside again */
+-- a final comment
+---
+
+(source_file
+  (comment)
+  (comment)
+  (comment))
+
+========================================
+Comments between keywords and other tokens
+========================================
+CREATE -- with a line comment
+TEMP TABLE IF /* ignored */ NOT EXISTS s./* separator */t (
+  id /* type follows */ INT NOT /* between clause keywords */ NULL,
+  -- ahead of a default:
+  score INT DEFAULT 6 / 2 /* multiplication follows */ * 3
+); /* trailing */
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (comment)
+        (comment)
+        (qualified_identifier
+          (identifier)
+          (comment)
+          (identifier))
+        (column_def
+          (identifier)
+          (comment)
+          (column_type)
+          (column_constraint
+            (comment)))
+        (comment)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (binary_expression
+                (expression
+                  (binary_expression
+                    (expression
+                      (number))
+                    (expression
+                      (number))))
+                (comment)
+                (expression
+                  (number)))))))))
+  (comment))
+
+========================================
+Preserve literal comment markers and doubled quotes
+========================================
+CREATE TABLE "a -- ""b"" /* c */" (
+  " /* literal */ " TEXT DEFAULT 'a -- ''b'' /* c */',
+  empty_text TEXT DEFAULT '',
+  "/**/" TEXT DEFAULT '/*'
+);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (string))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (string))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (string))))))))
+
+========================================
+An unterminated block comment is not an extra
+:error
+========================================
+CREATE TABLE a (x INT);
+/* outer /* inner */ not closed
+---
