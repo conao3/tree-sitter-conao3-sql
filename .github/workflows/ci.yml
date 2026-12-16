@@ -1,0 +1,38 @@
+name: CI
+
+'on':
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install Tree-sitter CLI
+        run: npm install --global tree-sitter-cli@0.27.1
+      - name: Run grammar corpus tests
+        run: npm test
+      - name: Check Rust formatting
+        run: cargo fmt --check
+      - name: Lint Rust bindings
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test Rust bindings
+        run: cargo test
