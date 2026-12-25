@@ -42,8 +42,45 @@ function uniqueNulls() {
   return optional(seq(kw("NULLS"), optional(kw("NOT")), kw("DISTINCT")));
 }
 
+function precisionType(keyword, number) {
+  return seq(kw(keyword), optional(seq("(", number, ")")));
+}
+
+function columnList($) {
+  return seq("(", sep1($.identifier, ","), ")");
+}
+
+function referentialOptions($) {
+  const onDelete = seq(kw("ON DELETE"), $.referential_action);
+  const onUpdate = seq(kw("ON UPDATE"), $.referential_action);
+  return seq(
+    optional(choice(kw("MATCH FULL"), kw("MATCH PARTIAL"), kw("MATCH SIMPLE"))),
+    optional(choice(
+      seq(onDelete, optional(onUpdate)),
+      seq(onUpdate, optional(onDelete)),
+    )),
+  );
+}
+
+// Operator precedence, from loosest to tightest, follows PostgreSQL.
+const PREC = {
+  or: 1,
+  and: 2,
+  not: 3,
+  is: 4,
+  comparison: 5,
+  in: 6,
+  additive: 7,
+  multiplicative: 8,
+  sign: 9,
+  cast: 10,
+};
+
 module.exports = grammar({
   name: 'sql',
+
+  // Match keywords as whole words, so CREATETABLE is an identifier.
+  word: $ => $._unquoted_identifier,
 
   extras: $ => [/\s/, $.comment],
   externals: $ => [$._block_comment],
@@ -66,13 +103,16 @@ module.exports = grammar({
       $.binary_expression,
       $.unary_expression,
       $.cast_expression,
+      $.is_expression,
+      $.in_expression,
+      $.parenthesized_expression,
     ),
     create_statement: $ => choice(
       $.create_table_statement,
     ),
     create_table_statement: $ => seq(
       kw("CREATE"),
-      optional(choice(kw("TEMPORARY"), kw("TEMP"))),
+      optional(choice(kw("TEMPORARY"), kw("TEMP"), kw("UNLOGGED"))),
       kw("TABLE"),
       optional(kw("IF NOT EXISTS")),
       $._relation_name,
@@ -100,11 +140,11 @@ module.exports = grammar({
         seq(
           kw("UNIQUE"),
           uniqueNulls(),
-          "(", sep1($.identifier, ","), ")",
+          columnList($),
         ),
         seq(
           kw("PRIMARY KEY"),
-          "(", sep1($.identifier, ","), ")",
+          columnList($),
         ),
         seq(
           kw("EXCLUDE"),
@@ -114,64 +154,70 @@ module.exports = grammar({
         ),
         seq(
           kw("FOREIGN KEY"),
-          "(", sep1($.identifier, ","), ")",
+          columnList($),
           kw("REFERENCES"),
           $._relation_name,
-          optional(seq("(", sep1($.identifier, ","), ")")),
-          optional(choice(kw("MATCH FULL"), kw("MATCH PARTIAL"), kw("MATCH SIMPLE"))),
-          optional(seq(kw("ON DELETE"), $.referential_action)),
-          optional(seq(kw("ON UPDATE"), $.referential_action)),
+          optional(columnList($)),
+          referentialOptions($),
         ),
       ),
       optional(choice(kw("DEFERRABLE"), kw("NOT DEFERRABLE"))),
       optional(choice(kw("INITIALLY DEFERRED"), kw("INITIALLY IMMEDIATE"))),
     ),
     referential_action: $ => choice(
-      seq(
-        choice(
-          kw("NO ACTION"),
-          kw("RESTRICT"),
-          kw("CASCADE"),
-          seq(kw("SET NULL"), optional(seq("(", $.identifier, ")"))),
-        )
-      ),
-      seq(
-        kw("SET DEFAULT"),
-        optional(seq("(", $.identifier, ")")),
-      ),
+      kw("NO ACTION"),
+      kw("RESTRICT"),
+      kw("CASCADE"),
+      seq(choice(kw("SET NULL"), kw("SET DEFAULT")), optional(columnList($))),
     ),
     column_constraint: $ => choice(
-      kw("NOT NULL"),
-      kw("NULL"),
-      seq(kw("CHECK"), "(", $.expression, ")"),
-      seq(kw("DEFAULT"), $.expression),
-      seq(kw("GENERATED ALWAYS AS"), "(", $.expression, ")", kw("STORED")),
-      seq(kw("GENERATED"), choice(kw("ALWAYS"), kw("BY DEFAULT")), kw("AS IDENTITY"), optional(seq("(", $.expression, ")"))),
-      // Retain the legacy optional column list in addition to standard column UNIQUE.
-      seq(kw("UNIQUE"), uniqueNulls(), optional(seq("(", sep1($.identifier, ","), ")"))),
-      kw("PRIMARY KEY"),
-      seq(kw("REFERENCES"), $._relation_name, optional(seq("(", $.identifier, ")"))),
+      seq(
+        optional(seq(kw("CONSTRAINT"), $.identifier)),
+        choice(
+          kw("NOT NULL"),
+          kw("NULL"),
+          seq(kw("CHECK"), "(", $.expression, ")", optional(kw("NO INHERIT"))),
+          seq(kw("DEFAULT"), $.expression),
+          seq(kw("GENERATED ALWAYS AS"), "(", $.expression, ")", kw("STORED")),
+          seq(kw("GENERATED"), choice(kw("ALWAYS"), kw("BY DEFAULT")), kw("AS IDENTITY"), optional(seq("(", $.expression, ")"))),
+          // Accept an optional column list in addition to standard column UNIQUE.
+          seq(kw("UNIQUE"), uniqueNulls(), optional(columnList($))),
+          kw("PRIMARY KEY"),
+          seq(
+            kw("REFERENCES"),
+            $._relation_name,
+            optional(seq("(", $.identifier, ")")),
+            referentialOptions($),
+          ),
+        ),
+      ),
+      kw("DEFERRABLE"),
+      kw("NOT DEFERRABLE"),
+      kw("INITIALLY DEFERRED"),
+      kw("INITIALLY IMMEDIATE"),
     ),
     column_type: $ => seq(
-      $._column_type, optional("[]"),
+      $._column_type,
+      repeat(choice("[]", seq("[", optional($.number), "]"))),
     ),
     _column_type: $ => choice(
       kw("BIGINT"), kw("INT8"),
       kw("BIGSERIAL"), kw("SERIAL8"),
-      seq(kw("BIT"), optional(seq("(", $.number, ")"))),
-      seq(kw("BIT VARYING"), optional(seq("(", $.number, ")"))), seq(kw("VARBIT"), optional(seq("(", $.number, ")"))),
+      precisionType("BIT", $.number),
+      precisionType("BIT VARYING", $.number), precisionType("VARBIT", $.number),
       kw("BOOLEAN"), kw("BOOL"),
       kw("BOX"),
       kw("BYTEA"),
-      seq(kw("CHARACTER"), optional(seq("(", $.number, ")"))), seq(kw("CHAR"), optional(seq("(", $.number, ")"))),
-      seq(kw("CHARACTER VARYING"), optional(seq("(", $.number, ")"))), seq(kw("VARCHAR"), optional(seq("(", $.number, ")"))),
+      precisionType("CHARACTER", $.number), precisionType("CHAR", $.number),
+      precisionType("CHARACTER VARYING", $.number), precisionType("VARCHAR", $.number),
       kw("CIDR"),
       kw("CIRCLE"),
       kw("DATE"),
       kw("DOUBLE PRECISION"), kw("FLOAT8"),
+      precisionType("FLOAT", $.number),
       kw("INET"),
       kw("INTEGER"), kw("INT"), kw("INT4"),
-      seq(kw("INTERVAL"), optional(seq("(", $.number, ")"))),
+      precisionType("INTERVAL", $.number),
       kw("JSON"),
       kw("JSONB"),
       kw("LINE"),
@@ -185,16 +231,17 @@ module.exports = grammar({
       kw("POINT"),
       kw("POLYGON"),
       kw("REAL"), kw("FLOAT4"),
+      kw("REGCLASS"),
       kw("SMALLINT"), kw("INT2"),
       kw("SMALLSERIAL"), kw("SERIAL2"),
       kw("SERIAL"), kw("SERIAL4"),
       kw("TEXT"),
-      seq(kw("TIME"), optional(seq("(", $.number, ")")), optional(kw("WITHOUT TIME ZONE"))),
-      seq(kw("TIME"), optional(seq("(", $.number, ")")), kw("WITH TIME ZONE")),
-      kw("TIMETZ"),
-      seq(kw("TIMESTAMP"), optional(seq("(", $.number, ")")), optional(kw("WITHOUT TIME ZONE"))),
-      seq(kw("TIMESTAMP"), optional(seq("(", $.number, ")")), kw("WITH TIME ZONE")),
-      kw("TIMESTAMPTZ"),
+      seq(precisionType("TIME", $.number), optional(kw("WITHOUT TIME ZONE"))),
+      seq(precisionType("TIME", $.number), kw("WITH TIME ZONE")),
+      precisionType("TIMETZ", $.number),
+      seq(precisionType("TIMESTAMP", $.number), optional(kw("WITHOUT TIME ZONE"))),
+      seq(precisionType("TIMESTAMP", $.number), kw("WITH TIME ZONE")),
+      precisionType("TIMESTAMPTZ", $.number),
       kw("TSQUERY"),
       kw("TSVECTOR"),
       kw("UUID"),
@@ -208,7 +255,6 @@ module.exports = grammar({
     ),
     // Keep comment markers and whitespace inside quoted tokens literal.
     _quoted_identifier: _ => token(seq('"', repeat(choice(/[^"]/, '""')), '"')),
-    _unquoted_identifier: $ => /[a-zA-Z_][a-zA-Z0-9_]*/,
     number: $ => {
       const digits = repeat1(/[0-9]+_?/);
       const exponent = seq(/[eE][\+-]?/, digits);
@@ -251,20 +297,39 @@ module.exports = grammar({
       sep($.expression, ","),
       ")",
     ),
+    parenthesized_expression: $ => seq("(", $.expression, ")"),
     binary_expression: $ => choice(
-      prec.left(2, seq($.expression, "*", $.expression)),
-      prec.left(2, seq($.expression, "/", $.expression)),
-      prec.left(1, seq($.expression, "+", $.expression)),
-      prec.left(1, seq($.expression, "-", $.expression)),
+      ...[
+        [PREC.multiplicative, choice("*", "/", "%")],
+        [PREC.additive, choice("+", "-")],
+        [PREC.comparison, choice("=", "<>", "!=", "<", "<=", ">", ">=")],
+        [PREC.and, kw("AND")],
+        [PREC.or, kw("OR")],
+      ].map(([precedence, operator]) =>
+        prec.left(precedence, seq($.expression, operator, $.expression)),
+      ),
     ),
-    unary_expression: $ => prec(3, choice(
-      seq("-", $.expression),
-      seq("+", $.expression),
-    )),
-    cast_expression: $ => prec.left(4, seq(
+    unary_expression: $ => choice(
+      prec(PREC.sign, seq(choice("-", "+"), $.expression)),
+      prec(PREC.not, seq(kw("NOT"), $.expression)),
+    ),
+    is_expression: $ => prec.left(PREC.is, seq(
       $.expression,
-      kw("::"),
+      kw("IS"),
+      optional(kw("NOT")),
+      choice($.null, $.boolean, kw("UNKNOWN")),
+    )),
+    in_expression: $ => prec.left(PREC.in, seq(
+      $.expression,
+      kw("IN"),
+      "(", sep1($.expression, ","), ")",
+    )),
+    cast_expression: $ => prec.left(PREC.cast, seq(
+      $.expression,
+      "::",
       $.column_type,
     )),
+    // Keep this rule last: the lexer breaks ties by definition order, so keywords win.
+    _unquoted_identifier: $ => /[\p{L}_][\p{L}\p{M}0-9_$]*/,
   }
 });

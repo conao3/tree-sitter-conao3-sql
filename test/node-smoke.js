@@ -4,7 +4,7 @@ const SQL = require("..");
 
 const parser = new Parser();
 parser.setLanguage(SQL);
-const source = "/* outside /* nested */ */\nCREATE TABLE app.events (id NUMERIC(8) UNIQUE)";
+const source = "/* outside /* nested */ */\nCREATE TABLE app.events (id NUMERIC(8) UNIQUE CHECK (id > 0))";
 const tree = parser.parse(source);
 
 assert.equal(SQL.name, "sql");

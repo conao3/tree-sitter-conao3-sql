@@ -10,10 +10,11 @@ A [tree-sitter](https://tree-sitter.github.io/tree-sitter/) grammar for SQL, wit
 
 The grammar focuses on PostgreSQL `CREATE TABLE` statements. It does not parse arbitrary SQL queries or validate a schema against a database.
 
-- PostgreSQL built-in column types, including arrays and `NUMERIC`/`DECIMAL` with optional precision and signed scale
-- Column and table constraints, including `UNIQUE [NULLS [NOT] DISTINCT]`, primary keys, foreign keys, and basic `CHECK` expressions
+- PostgreSQL built-in column types, including multidimensional and sized arrays, and `NUMERIC`/`DECIMAL` with optional precision and signed scale
+- `TEMPORARY`, `TEMP`, and `UNLOGGED` tables
+- Named and unnamed column and table constraints, including `UNIQUE [NULLS [NOT] DISTINCT]`, primary keys, foreign keys with `MATCH`, `ON DELETE`, and `ON UPDATE`, and `CHECK` expressions
 - Schema-qualified names in `CREATE TABLE` and `REFERENCES`, with quoted or unquoted identifiers
-- Arithmetic, function calls, and PostgreSQL `::` casts in expressions
+- Arithmetic, comparison, `AND`/`OR`/`NOT`, `IS [NOT] NULL`, `IN` lists, parentheses, function calls, and PostgreSQL `::` casts in expressions
 - `--` line comments and nested `/* ... */` block comments
 - Semicolons between statements; the last statement can omit its semicolon
 
@@ -30,7 +31,7 @@ CREATE TABLE app.orders (
 )
 ```
 
-The parser reports comments as named `comment` extras. A name such as `app.orders` yields a `qualified_identifier` node with two `identifier` children; unqualified names remain `identifier` nodes. Strings and quoted identifiers retain their named nodes but are lexed as whole tokens, so comment delimiters inside quotes remain literal.
+The parser reports comments as named `comment` extras. A name such as `app.orders` yields a `qualified_identifier` node with two `identifier` children; unqualified names remain `identifier` nodes. `TRUE` and `FALSE` yield `boolean` nodes. Keywords match whole words in any letter case. Strings and quoted identifiers retain their named nodes but are lexed as whole tokens, so comment delimiters inside quotes remain literal.
 
 ## Installation
 
@@ -71,7 +72,7 @@ console.log(tree.rootNode.toString());
 
 ## Development
 
-The generated parser is checked in. Regenerate it with Tree-sitter CLI 0.27.1 after editing `grammar.js`. Keep ABI 14 so existing compatible Tree-sitter runtimes can still load the grammar.
+The generated parser is checked in. Regenerate it with Tree-sitter CLI 0.27.3 after editing `grammar.js`. Keep ABI 14 so existing compatible Tree-sitter runtimes can still load the grammar.
 
 ```bash
 tree-sitter generate --abi 14
@@ -79,7 +80,7 @@ npm test
 cargo test
 ```
 
-`npm test` runs the Tree-sitter corpus tests and expects the CLI on `PATH`. To also test the Node.js addon, run `npm install --no-save tree-sitter` and then `node test/node-smoke.js`.
+`npm test` runs the Tree-sitter corpus tests and expects the CLI on `PATH`. To also test the Node.js addon, run `npm install --no-save --no-package-lock tree-sitter` and then `node test/node-smoke.js`.
 
 - `grammar.js`: grammar definition
 - `src/`: generated parser and handwritten block-comment scanner

@@ -26,11 +26,20 @@ jobs:
           node-version: '24'
       - name: Install Tree-sitter CLI
         run: npm install --global tree-sitter-cli@0.27.3
+      - name: Check generated parser is up to date
+        run: |
+          tree-sitter generate --abi 14
+          git diff --exit-code -- src
       - name: Run grammar corpus tests
         run: npm test
+      - name: Test Node.js bindings
+        run: |
+          npm install --no-package-lock
+          npm install --no-save --no-package-lock tree-sitter@0.25.1
+          node test/node-smoke.js
       - name: Check Rust formatting
         run: cargo fmt --check
       - name: Lint Rust bindings
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
       - name: Test Rust bindings
-        run: cargo test
+        run: cargo test --locked

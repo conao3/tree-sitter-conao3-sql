@@ -39,13 +39,6 @@ pub fn language() -> tree_sitter::Language {
 /// [`node-types.json`]: https://tree-sitter.github.io/tree-sitter/using-parsers#static-node-types
 pub const NODE_TYPES: &str = include_str!("../../src/node-types.json");
 
-// Uncomment these to include any queries that this grammar contains
-
-// pub const HIGHLIGHTS_QUERY: &'static str = include_str!("../../queries/highlights.scm");
-// pub const INJECTIONS_QUERY: &'static str = include_str!("../../queries/injections.scm");
-// pub const LOCALS_QUERY: &'static str = include_str!("../../queries/locals.scm");
-// pub const TAGS_QUERY: &'static str = include_str!("../../queries/tags.scm");
-
 #[cfg(test)]
 mod tests {
     use tree_sitter::{InputEdit, Parser, Point};
@@ -93,5 +86,13 @@ mod tests {
         let fresh = parser.parse(&edited, None).unwrap();
         assert!(updated.root_node().has_error());
         assert_eq!(updated.root_node().to_sexp(), fresh.root_node().to_sexp());
+    }
+
+    #[test]
+    fn keywords_match_whole_words_only() {
+        for code in ["CREATETABLE t (a INT)", "CREATE TABLE t (a TEXTNOTNULL)"] {
+            let tree = sql_parser().parse(code, None).unwrap();
+            assert!(tree.root_node().has_error(), "{}", code);
+        }
     }
 }

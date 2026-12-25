@@ -26,7 +26,7 @@ CREATE TEMPORARY TABLE IF NOT EXISTS events (
           (column_type)
           (column_constraint
             (expression
-              (identifier))))
+              (boolean))))
         (column_def
           (identifier)
           (column_type
@@ -244,4 +244,360 @@ Reject a stray expression after a table UNIQUE constraint
 :error
 ========================================
 CREATE TABLE a (x INT, UNIQUE (x) 1);
+---
+
+
+
+========================================
+Boolean and null literals
+========================================
+CREATE TABLE t (a BOOL DEFAULT TRUE NOT NULL, b BOOL DEFAULT false, c INT DEFAULT NULL);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (boolean)))
+          (column_constraint))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (boolean))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (null))))))))
+
+========================================
+Boolean operators bind looser than comparisons
+========================================
+CREATE TABLE t (a INT CHECK (NOT a = 1 OR a > 2 + 3 AND a <> 4));
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (binary_expression
+                (expression
+                  (unary_expression
+                    (expression
+                      (binary_expression
+                        (expression
+                          (identifier))
+                        (expression
+                          (number))))))
+                (expression
+                  (binary_expression
+                    (expression
+                      (binary_expression
+                        (expression
+                          (identifier))
+                        (expression
+                          (binary_expression
+                            (expression
+                              (number))
+                            (expression
+                              (number))))))
+                    (expression
+                      (binary_expression
+                        (expression
+                          (identifier))
+                        (expression
+                          (number))))))))))))))
+
+========================================
+IS, IN, and parenthesized expressions
+========================================
+CREATE TABLE t (
+  a INT CHECK (a IS NOT NULL AND (a >= 1)),
+  b TEXT CHECK (b IN ('x', 'y') IS TRUE),
+  c INT DEFAULT ((1 + 2) % 3)
+);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (binary_expression
+                (expression
+                  (is_expression
+                    (expression
+                      (identifier))
+                    (null)))
+                (expression
+                  (parenthesized_expression
+                    (expression
+                      (binary_expression
+                        (expression
+                          (identifier))
+                        (expression
+                          (number))))))))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (is_expression
+                (expression
+                  (in_expression
+                    (expression
+                      (identifier))
+                    (expression
+                      (string))
+                    (expression
+                      (string))))
+                (boolean)))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (parenthesized_expression
+                (expression
+                  (binary_expression
+                    (expression
+                      (parenthesized_expression
+                        (expression
+                          (binary_expression
+                            (expression
+                              (number))
+                            (expression
+                              (number))))))
+                    (expression
+                      (number))))))))))))
+
+========================================
+Column constraint names and foreign key options
+========================================
+CREATE TABLE t (
+  a INT CONSTRAINT positive CHECK (a > 0) NO INHERIT,
+  b INT REFERENCES u (id) ON DELETE CASCADE NOT NULL,
+  c INT REFERENCES u MATCH FULL ON UPDATE NO ACTION ON DELETE SET NULL
+    NOT DEFERRABLE INITIALLY IMMEDIATE,
+  FOREIGN KEY (a, b) REFERENCES u (x, y) ON UPDATE CASCADE ON DELETE SET DEFAULT (a, b)
+);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (identifier)
+            (expression
+              (binary_expression
+                (expression
+                  (identifier))
+                (expression
+                  (number))))))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (identifier)
+            (identifier)
+            (referential_action))
+          (column_constraint))
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (identifier)
+            (referential_action)
+            (referential_action))
+          (column_constraint)
+          (column_constraint))
+        (table_constraint
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)
+          (identifier)
+          (referential_action)
+          (referential_action
+            (identifier)
+            (identifier)))))))
+
+========================================
+Array dimensions and type precision
+========================================
+CREATE TABLE t (a INT[][], b INT[3], c INT[ ], d FLOAT(24), e TIMESTAMPTZ(3), f TIMETZ(3), g FLOAT);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type))
+        (column_def
+          (identifier)
+          (column_type
+            (number)))
+        (column_def
+          (identifier)
+          (column_type))
+        (column_def
+          (identifier)
+          (column_type
+            (number)))
+        (column_def
+          (identifier)
+          (column_type
+            (number)))
+        (column_def
+          (identifier)
+          (column_type
+            (number)))
+        (column_def
+          (identifier)
+          (column_type))))))
+
+========================================
+Unlogged tables and sequence defaults
+========================================
+CREATE UNLOGGED TABLE t (a INT DEFAULT nextval('t_a_seq'::regclass));
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type)
+          (column_constraint
+            (expression
+              (function_call
+                (identifier)
+                (expression
+                  (cast_expression
+                    (expression
+                      (string))
+                    (column_type)))))))))))
+
+========================================
+Unquoted identifiers with dollar signs, letters beyond ASCII, and keyword names
+========================================
+CREATE TABLE été$1 (date DATE, key INT, temp TEXT, 名前 TEXT);
+---
+
+(source_file
+  (statement
+    (create_statement
+      (create_table_statement
+        (identifier)
+        (column_def
+          (identifier)
+          (column_type))
+        (column_def
+          (identifier)
+          (column_type))
+        (column_def
+          (identifier)
+          (column_type))
+        (column_def
+          (identifier)
+          (column_type))))))
+
+========================================
+Reject keywords joined together
+:error
+========================================
+CREATETABLE t (a INT);
+---
+
+
+
+========================================
+Reject a type joined to a constraint
+:error
+========================================
+CREATE TABLE t (a TEXTNOTNULL);
+---
+
+
+
+========================================
+Reject a type joined to DEFAULT
+:error
+========================================
+CREATE TABLE t (a INTDEFAULT 3);
+---
+
+
+
+========================================
+Reject an empty default expression
+:error
+========================================
+CREATE TABLE t (a INT DEFAULT ());
+---
+
+
+
+========================================
+Reject a comparison without a right operand
+:error
+========================================
+CREATE TABLE t (a INT CHECK (a >));
+---
+
+
+
+========================================
+Reject an empty IN list
+:error
+========================================
+CREATE TABLE t (a INT CHECK (a IN ()));
+---
+
+
+
+========================================
+Reject a constraint name without a constraint
+:error
+========================================
+CREATE TABLE t (a INT CONSTRAINT positive);
+---
+
+
+
+========================================
+Reject a repeated referential event
+:error
+========================================
+CREATE TABLE t (a INT REFERENCES u ON DELETE CASCADE ON DELETE CASCADE);
 ---
