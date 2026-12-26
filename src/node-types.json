@@ -70,6 +70,10 @@
           "named": true
         },
         {
+          "type": "number",
+          "named": true
+        },
+        {
           "type": "qualified_identifier",
           "named": true
         },
@@ -416,10 +420,14 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "function_call",
           "named": true
         },
         {
@@ -537,6 +545,10 @@
     "named": false
   },
   {
+    "type": "ASC",
+    "named": false
+  },
+  {
     "type": "AS_IDENTITY",
     "named": false
   },
@@ -569,11 +581,19 @@
     "named": false
   },
   {
+    "type": "BY",
+    "named": false
+  },
+  {
     "type": "BYTEA",
     "named": false
   },
   {
     "type": "BY_DEFAULT",
+    "named": false
+  },
+  {
+    "type": "CACHE",
     "named": false
   },
   {
@@ -605,11 +625,19 @@
     "named": false
   },
   {
+    "type": "COLLATE",
+    "named": false
+  },
+  {
     "type": "CONSTRAINT",
     "named": false
   },
   {
     "type": "CREATE",
+    "named": false
+  },
+  {
+    "type": "CYCLE",
     "named": false
   },
   {
@@ -629,6 +657,10 @@
     "named": false
   },
   {
+    "type": "DESC",
+    "named": false
+  },
+  {
     "type": "DISTINCT",
     "named": false
   },
@@ -642,6 +674,10 @@
   },
   {
     "type": "FALSE",
+    "named": false
+  },
+  {
+    "type": "FIRST",
     "named": false
   },
   {
@@ -674,6 +710,10 @@
   },
   {
     "type": "IN",
+    "named": false
+  },
+  {
+    "type": "INCREMENT",
     "named": false
   },
   {
@@ -725,6 +765,10 @@
     "named": false
   },
   {
+    "type": "LAST",
+    "named": false
+  },
+  {
     "type": "LINE",
     "named": false
   },
@@ -753,6 +797,14 @@
     "named": false
   },
   {
+    "type": "MAXVALUE",
+    "named": false
+  },
+  {
+    "type": "MINVALUE",
+    "named": false
+  },
+  {
     "type": "MONEY",
     "named": false
   },
@@ -773,7 +825,19 @@
     "named": false
   },
   {
+    "type": "NO_CYCLE",
+    "named": false
+  },
+  {
     "type": "NO_INHERIT",
+    "named": false
+  },
+  {
+    "type": "NO_MAXVALUE",
+    "named": false
+  },
+  {
+    "type": "NO_MINVALUE",
     "named": false
   },
   {
@@ -794,6 +858,10 @@
   },
   {
     "type": "ON_UPDATE",
+    "named": false
+  },
+  {
+    "type": "OPERATOR",
     "named": false
   },
   {
@@ -833,7 +901,15 @@
     "named": false
   },
   {
+    "type": "RESTART",
+    "named": false
+  },
+  {
     "type": "RESTRICT",
+    "named": false
+  },
+  {
+    "type": "SEQUENCE_NAME",
     "named": false
   },
   {
@@ -866,6 +942,10 @@
   },
   {
     "type": "SMALLSERIAL",
+    "named": false
+  },
+  {
+    "type": "START",
     "named": false
   },
   {
@@ -942,6 +1022,14 @@
   },
   {
     "type": "VARCHAR",
+    "named": false
+  },
+  {
+    "type": "WHERE",
+    "named": false
+  },
+  {
+    "type": "WITH",
     "named": false
   },
   {

@@ -62,6 +62,40 @@ function referentialOptions($) {
   );
 }
 
+function signedNumber($) {
+  return seq(optional(choice("+", "-")), $.number);
+}
+
+function sequenceOption($) {
+  return choice(
+    seq(kw("START"), optional(kw("WITH")), signedNumber($)),
+    seq(kw("RESTART"), optional(seq(optional(kw("WITH")), signedNumber($)))),
+    seq(kw("INCREMENT"), optional(kw("BY")), signedNumber($)),
+    seq(choice(kw("MINVALUE"), kw("MAXVALUE"), kw("CACHE")), signedNumber($)),
+    kw("NO MINVALUE"),
+    kw("NO MAXVALUE"),
+    kw("CYCLE"),
+    kw("NO CYCLE"),
+    seq(kw("SEQUENCE NAME"), $._relation_name),
+  );
+}
+
+function exclusionElement($) {
+  return seq(
+    choice($.identifier, $.function_call, seq("(", $.expression, ")")),
+    optional(seq(kw("COLLATE"), $._relation_name)),
+    // Operator class
+    optional($._relation_name),
+    optional(choice(kw("ASC"), kw("DESC"))),
+    optional(seq(kw("NULLS"), choice(kw("FIRST"), kw("LAST")))),
+    kw("WITH"),
+    choice(
+      $._operator,
+      seq(kw("OPERATOR"), "(", repeat(seq($.identifier, ".")), $._operator, ")"),
+    ),
+  );
+}
+
 // Operator precedence, from loosest to tightest, follows PostgreSQL.
 const PREC = {
   or: 1,
@@ -148,9 +182,9 @@ module.exports = grammar({
         ),
         seq(
           kw("EXCLUDE"),
-          optional(
-            seq(kw("USING"), $.expression)
-          )
+          optional(seq(kw("USING"), $.identifier)),
+          "(", sep1(exclusionElement($), ","), ")",
+          optional(seq(kw("WHERE"), "(", $.expression, ")")),
         ),
         seq(
           kw("FOREIGN KEY"),
@@ -179,7 +213,7 @@ module.exports = grammar({
           seq(kw("CHECK"), "(", $.expression, ")", optional(kw("NO INHERIT"))),
           seq(kw("DEFAULT"), $.expression),
           seq(kw("GENERATED ALWAYS AS"), "(", $.expression, ")", kw("STORED")),
-          seq(kw("GENERATED"), choice(kw("ALWAYS"), kw("BY DEFAULT")), kw("AS IDENTITY"), optional(seq("(", $.expression, ")"))),
+          seq(kw("GENERATED"), choice(kw("ALWAYS"), kw("BY DEFAULT")), kw("AS IDENTITY"), optional(seq("(", repeat1(sequenceOption($)), ")"))),
           // Accept an optional column list in addition to standard column UNIQUE.
           seq(kw("UNIQUE"), uniqueNulls(), optional(columnList($))),
           kw("PRIMARY KEY"),
@@ -254,9 +288,9 @@ module.exports = grammar({
       $._unquoted_identifier,
     ),
     // Keep comment markers and whitespace inside quoted tokens literal.
-    _quoted_identifier: _ => token(seq('"', repeat(choice(/[^"]/, '""')), '"')),
+    _quoted_identifier: _ => token(seq('"', repeat1(choice(/[^"]/, '""')), '"')),
     number: $ => {
-      const digits = repeat1(/[0-9]+_?/);
+      const digits = /[0-9]+(_[0-9]+)*/;
       const exponent = seq(/[eE][\+-]?/, digits);
 
       return token(
@@ -265,7 +299,7 @@ module.exports = grammar({
             seq(digits, ".", optional(digits), optional(exponent)),
             seq(optional(digits), ".", digits, optional(exponent)),
             seq(digits, exponent),
-            seq(digits),
+            digits,
           ),
         ),
       );
@@ -329,6 +363,7 @@ module.exports = grammar({
       "::",
       $.column_type,
     )),
+    _operator: _ => /[-+*\/<>=~!@#%^&|`?]+/,
     // Keep this rule last: the lexer breaks ties by definition order, so keywords win.
     _unquoted_identifier: $ => /[\p{L}_][\p{L}\p{M}0-9_$]*/,
   }
